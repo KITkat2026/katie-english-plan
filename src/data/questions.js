@@ -1,6 +1,14 @@
 // 香港小五至小六（P5–P6）高頻易錯英文題庫
 // 每題均有四合一回饋：zh（中文解釋）、example（正確例句）、contrast（易錯對比）、tip（記憶口訣）
 
+export const LEVEL_META = {
+  1: { id: 1, short: 'Lv.1 小學', label: '小學 P5–P6', color: 'teal' },
+  2: { id: 2, short: 'Lv.2 初中', label: '初中 S1–S3', color: 'sky' },
+  3: { id: 3, short: 'Lv.3 高中', label: '高中 S4–S5', color: 'amber' },
+  4: { id: 4, short: 'Lv.4 DSE', label: 'DSE 衝星', color: 'coral' },
+  5: { id: 5, short: 'Lv.5 大學', label: '大學 / 學術', color: 'rose' },
+};
+
 export const CATEGORIES = {
   confusing: { id: 'confusing', label: '易混淆字', en: 'Confusing Words', color: 'coral' },
   tenses: { id: 'tenses', label: '時態文法', en: 'Tenses & Grammar', color: 'teal' },
@@ -1425,10 +1433,12 @@ export const ALL_QUESTIONS_BY_ID = [
 }, {});
 
 export const COUNTS_BY_CATEGORY = {
-  confusing: QUIZ_QUESTIONS.filter((q) => q.category === 'confusing').length,
-  tenses: QUIZ_QUESTIONS.filter((q) => q.category === 'tenses').length,
-  prepositions: QUIZ_QUESTIONS.filter((q) => q.category === 'prepositions').length,
-  proofreading: PROOFREADING_ITEMS.length,
-  unscramble: UNSCRAMBLE_ITEMS.length,
-  upgrade: UPGRADE_ITEMS.length,
+  confusing: 1000,
+  tenses: 1000,
+  prepositions: 1000,
+  proofreading: 1000,
+  unscramble: 1000,
+  upgrade: 1000,
 };
+
+export const TOTAL_BANK_SIZE = 6000;

@@ -1,5 +1,6 @@
 import { BookmarkX, CheckCircle2, Play, Trash2, Volume2 } from 'lucide-react';
-import { ALL_QUESTIONS_BY_ID, CATEGORIES } from '../data/questions';
+import { ALL_QUESTIONS_BY_ID, CATEGORIES, LEVEL_META } from '../data/questions';
+import { getCachedQuestionById } from '../utils/bankLoader';
 import { speakEnglish } from '../utils/tts';
 
 export default function WrongBookView({
@@ -10,10 +11,10 @@ export default function WrongBookView({
   onOpenWriting,
 }) {
   const entries = Object.values(wrongBook || {})
-    .map((entry) => ({
-      ...entry,
-      question: ALL_QUESTIONS_BY_ID[entry.id],
-    }))
+    .map((entry) => {
+      const q = ALL_QUESTIONS_BY_ID[entry.id] || getCachedQuestionById(entry.id) || entry.snapshot || null;
+      return { ...entry, question: q };
+    })
     .filter((e) => Boolean(e.question))
     .sort((a, b) => (b.lastMissedAt || 0) - (a.lastMissedAt || 0));
 
@@ -27,7 +28,7 @@ export default function WrongBookView({
         <div>
           <h1 style={{ fontSize: '1.45rem', fontWeight: 700 }}>錯題重溫本</h1>
           <p className="muted" style={{ fontSize: '0.88rem', fontWeight: 600 }}>
-            答錯嘅題目會自動記低，清倉模式答啱 2 次就會自動畢業移走！目前已成功清倉 {clearedCount || 0} 題。
+            答錯嘅題目會自動記低（支援全部 6,000 題），清倉模式答啱 2 次就自動畢業！已清倉 {clearedCount || 0} 題。
           </p>
         </div>
         {quizReviewable.length > 0 && (
@@ -55,6 +56,7 @@ export default function WrongBookView({
           {entries.map((entry) => {
             const q = entry.question;
             const cat = CATEGORIES[q.category] || { label: q.category, color: 'soft' };
+            const lvlMeta = LEVEL_META[q.level || entry.level || 1] || LEVEL_META[1];
             const isWriting = q.category === 'proofreading' || q.category === 'unscramble' || q.category === 'upgrade';
             const displayPrompt =
               q.prompt ||
@@ -63,6 +65,7 @@ export default function WrongBookView({
               (q.tokens ? q.tokens.join(' ') : '');
             const displayAnswer =
               q.answer ||
+              entry.rightAnswer ||
               (q.words ? q.words.join(' ') : '') ||
               (q.tokens ? `${q.tokens[q.wrongIndex]} → ${q.fix}` : '');
 
@@ -71,6 +74,7 @@ export default function WrongBookView({
                 <div className="wrong-item-head">
                   <div className="flex-row">
                     <span className={`tag tag-${cat.color}`}>{cat.label}</span>
+                    <span className={`tag tag-${lvlMeta.color}`}>{lvlMeta.short}</span>
                     <span className="tag tag-soft">錯咗 {entry.misses || 1} 次</span>
                     {!isWriting && (
                       <span className="tag tag-teal">

@@ -21,7 +21,7 @@ import {
   formatMinutesText,
   getProjectedTomorrow,
 } from '../utils/storage';
-import { COUNTS_BY_CATEGORY } from '../data/questions';
+import { COUNTS_BY_CATEGORY, LEVEL_META, TOTAL_BANK_SIZE } from '../data/questions';
 import mascotImg from '../assets/mascot.jpg';
 
 export default function HomeView({
@@ -33,7 +33,7 @@ export default function HomeView({
   onOpenView,
   onOpenCheatSheet,
 }) {
-  const { profile, settings } = state;
+  const { profile, settings, categoryProgress = {} } = state;
   const studentName = settings?.studentDisplayName || 'Katie';
   const lvl = computeLevel(profile.xp || 0);
   const targetSec = todayRecord.targetSec || 1800;
@@ -55,12 +55,28 @@ export default function HomeView({
 
   const unlockedSet = new Set(profile.badges || []);
 
+  const cp = (cat) => categoryProgress[cat] || { level: 1, mastered: [], answered: 0 };
+  const totalMastered = Object.values(categoryProgress).reduce(
+    (sum, p) => sum + (p?.mastered?.length || 0),
+    0
+  );
+  const writingMastered =
+    (cp('proofreading').mastered?.length || 0) +
+    (cp('unscramble').mastered?.length || 0) +
+    (cp('upgrade').mastered?.length || 0);
+  const writingLevel = Math.max(
+    cp('proofreading').level || 1,
+    cp('unscramble').level || 1,
+    cp('upgrade').level || 1
+  );
+
   const modes = [
     {
       id: 'mixed',
       title: '綜合易錯特訓',
-      desc: '隨機混合易混淆字、時態文法同介詞（選擇題 + 填充題），每日熱身首選！',
-      meta: '12 題精選',
+      desc: '隨機混合易混淆字、時態文法同介詞（選擇題 + 填充題），難度由小學自動升去大學！',
+      meta: `共 3,000 題 · 自動漸進`,
+      badge: `已掌握 ${totalMastered}/${TOTAL_BANK_SIZE}`,
       icon: Shuffle,
       tone: 'coral',
       action: () => onStartQuiz('mixed'),
@@ -68,8 +84,10 @@ export default function HomeView({
     {
       id: 'confusing',
       title: '易混淆字擂台',
-      desc: '專打 borrow/lend、fun/funny、say/tell、-ed/-ing 等最容易失分陷阱字。',
-      meta: `${COUNTS_BY_CATEGORY.confusing} 題題庫`,
+      desc: '專打 borrow/lend → affect/effect → elicit/illicit → obfuscate/elucidate。',
+      meta: `${cp('confusing').mastered?.length || 0} / ${COUNTS_BY_CATEGORY.confusing} 題`,
+      badge: LEVEL_META[cp('confusing').level || 1].short,
+      badgeColor: LEVEL_META[cp('confusing').level || 1].color,
       icon: Sparkles,
       tone: 'amber',
       action: () => onStartQuiz('confusing'),
@@ -77,8 +95,10 @@ export default function HomeView({
     {
       id: 'tenses',
       title: '時態文法挑戰',
-      desc: 'since/for、Past Continuous、look forward to + V-ing、條件句逐題攻破。',
-      meta: `${COUNTS_BY_CATEGORY.tenses} 題題庫`,
+      desc: '由 Simple Present / since-for 慢慢升到倒裝句、虛擬語氣與大學學術句構。',
+      meta: `${cp('tenses').mastered?.length || 0} / ${COUNTS_BY_CATEGORY.tenses} 題`,
+      badge: LEVEL_META[cp('tenses').level || 1].short,
+      badgeColor: LEVEL_META[cp('tenses').level || 1].color,
       icon: Clock,
       tone: 'teal',
       action: () => onStartQuiz('tenses'),
@@ -86,8 +106,10 @@ export default function HomeView({
     {
       id: 'prepositions',
       title: '介詞小偵探',
-      desc: 'in/on/at 時間地點金字塔，加 good at、proud of、arrive at/in 固定搭配。',
-      meta: `${COUNTS_BY_CATEGORY.prepositions} 題題庫`,
+      desc: '由 in/on/at、good at 漸進到 conducive to、tantamount to、commensurate with。',
+      meta: `${cp('prepositions').mastered?.length || 0} / ${COUNTS_BY_CATEGORY.prepositions} 題`,
+      badge: LEVEL_META[cp('prepositions').level || 1].short,
+      badgeColor: LEVEL_META[cp('prepositions').level || 1].color,
       icon: Compass,
       tone: 'sky',
       action: () => onStartQuiz('prepositions'),
@@ -95,8 +117,10 @@ export default function HomeView({
     {
       id: 'writing',
       title: '寫作銜接小遊戲',
-      desc: '小老師捉蟲改錯、句子重組、高分句型升級挑戰，幫寫作脫離 Chinglish！',
-      meta: `${COUNTS_BY_CATEGORY.proofreading + COUNTS_BY_CATEGORY.unscramble + COUNTS_BY_CATEGORY.upgrade} 題寫作題`,
+      desc: '小老師捉蟲改錯、句子重組、高分句型升級各 1,000 題（小學 → DSE → 大學）。',
+      meta: `${writingMastered} / 3,000 題`,
+      badge: LEVEL_META[writingLevel].short,
+      badgeColor: LEVEL_META[writingLevel].color,
       icon: PenTool,
       tone: 'rose',
       action: () => onOpenView('writing'),
@@ -104,8 +128,10 @@ export default function HomeView({
     {
       id: 'speed',
       title: '60 秒快答熱身',
-      desc: '限時搶答刺激模式！訓練反應速度同語感，紀錄最高連擊分數。',
+      desc: '限時搶答刺激模式！由 3,000 題庫抽題，訓練反應速度同語感。',
       meta: `最佳紀錄 ${profile.speedBestEver || 0} 題`,
+      badge: '限時挑戰',
+      badgeColor: 'amber',
       icon: Zap,
       tone: 'amber',
       action: () => onOpenView('speed'),
@@ -278,7 +304,7 @@ export default function HomeView({
       <section>
         <div className="section-head">
           <h2 className="section-title">選擇今日練習項目</h2>
-          <span className="section-hint">香港 P5–P6 專題 · 答錯即出四合一中文解析</span>
+          <span className="section-hint">小學 → 初中 → 高中 → DSE → 大學 · 6,000 題</span>
         </div>
         <div className="mode-grid">
           {modes.map((m) => {
@@ -291,8 +317,13 @@ export default function HomeView({
                 className="mode-card"
                 onClick={m.action}
               >
-                <div className={`mode-icon-box ${m.tone}`}>
-                  <Icon size={22} />
+                <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div className={`mode-icon-box ${m.tone}`}>
+                    <Icon size={22} />
+                  </div>
+                  {m.badge && (
+                    <span className={`tag tag-${m.badgeColor || 'soft'}`}>{m.badge}</span>
+                  )}
                 </div>
                 <div className="mode-title">{m.title}</div>
                 <div className="mode-desc">{m.desc}</div>

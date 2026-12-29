@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { ArrowLeft, Zap, Flame, Play, RotateCcw, Home } from 'lucide-react';
-import { QUIZ_QUESTIONS, CATEGORIES } from '../data/questions';
+import { QUIZ_QUESTIONS, CATEGORIES, LEVEL_META } from '../data/questions';
 
 function shuffle(arr) {
   const copy = [...arr];
@@ -11,8 +11,11 @@ function shuffle(arr) {
   return copy;
 }
 
-export default function SpeedRunView({ bestEver, onRecordAnswer, onFinishSpeedRun, onExit }) {
-  const mcPool = useMemo(() => QUIZ_QUESTIONS.filter((q) => q.type === 'mc'), []);
+export default function SpeedRunView({ bestEver, pool, onRecordAnswer, onFinishSpeedRun, onExit }) {
+  const mcPool = useMemo(
+    () => (pool && pool.length > 0 ? pool : QUIZ_QUESTIONS).filter((q) => q.type === 'mc'),
+    [pool]
+  );
   const [phase, setPhase] = useState('ready'); // ready | playing | done
   const [timeLeft, setTimeLeft] = useState(60);
   const [deck, setDeck] = useState([]);
@@ -144,6 +147,7 @@ export default function SpeedRunView({ bestEver, onRecordAnswer, onFinishSpeedRu
   }
 
   const catInfo = CATEGORIES[current.category] || { label: current.category, color: 'soft' };
+  const lvlMeta = LEVEL_META[current.level || 1] || LEVEL_META[1];
 
   return (
     <div className="quiz-wrap">
@@ -178,6 +182,7 @@ export default function SpeedRunView({ bestEver, onRecordAnswer, onFinishSpeedRu
       <article key={`${current.id}-${idx}`} className="quiz-card">
         <div className="quiz-tags">
           <span className={`tag tag-${catInfo.color}`}>{catInfo.label}</span>
+          <span className={`tag tag-${lvlMeta.color}`}>{lvlMeta.short}</span>
           <span className="tag tag-soft">快答第 {attempted + 1} 題</span>
         </div>
         <h2 className="quiz-prompt">{current.prompt}</h2>

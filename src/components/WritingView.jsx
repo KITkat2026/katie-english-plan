@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   Bug,
   ListOrdered,
@@ -9,7 +9,14 @@ import {
   Check,
   BookOpen,
 } from 'lucide-react';
-import { PROOFREADING_ITEMS, UNSCRAMBLE_ITEMS, UPGRADE_ITEMS } from '../data/questions';
+import {
+  COUNTS_BY_CATEGORY,
+  LEVEL_META,
+  PROOFREADING_ITEMS,
+  UNSCRAMBLE_ITEMS,
+  UPGRADE_ITEMS,
+} from '../data/questions';
+import { loadCategoryBank, pickProgressiveItems } from '../utils/bankLoader';
 import { speakEnglish } from '../utils/tts';
 import FeedbackCard from './FeedbackCard';
 
@@ -22,8 +29,50 @@ function shuffle(arr) {
   return copy;
 }
 
-export default function WritingView({ onRecordAnswer, onUseHint, onOpenCheatSheet }) {
+const FALLBACKS = {
+  proofreading: PROOFREADING_ITEMS.map((q) => ({ ...q, level: 1 })),
+  unscramble: UNSCRAMBLE_ITEMS.map((q) => ({ ...q, level: 1 })),
+  upgrade: UPGRADE_ITEMS.map((q) => ({ ...q, level: 1 })),
+};
+
+export default function WritingView({
+  categoryProgress = {},
+  onRecordAnswer,
+  onUseHint,
+  onOpenCheatSheet,
+}) {
   const [subMode, setSubMode] = useState('proofreading'); // proofreading | unscramble | upgrade
+  const [selectedLevel, setSelectedLevel] = useState('auto'); // auto | 1..5
+  const [banks, setBanks] = useState({});
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (banks[subMode]) return undefined;
+    setLoading(true);
+    loadCategoryBank(subMode).then((items) => {
+      if (!active) return;
+      setBanks((prev) => ({ ...prev, [subMode]: items }));
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [subMode, banks]);
+
+  const cp = (cat) => categoryProgress[cat] || { level: 1, mastered: [] };
+  const currentBank = banks[subMode] || FALLBACKS[subMode];
+
+  const deck = useMemo(() => {
+    const prog = cp(subMode);
+    return pickProgressiveItems(currentBank, {
+      currentLevel: prog.level || 1,
+      modeLevel: selectedLevel,
+      masteredIds: prog.mastered || [],
+      count: 25,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentBank, subMode, selectedLevel]);
 
   return (
     <div className="quiz-wrap" style={{ maxWidth: 780 }}>
@@ -31,7 +80,7 @@ export default function WritingView({ onRecordAnswer, onUseHint, onOpenCheatShee
         <div>
           <h1 style={{ fontSize: '1.45rem', fontWeight: 700 }}>寫作銜接小遊戲</h1>
           <p className="muted" style={{ fontSize: '0.88rem', fontWeight: 600 }}>
-            專攻香港小五小六寫作最常失分嘅三大關卡：捉蟲改錯、句子重組、高分句型升級。
+            三大關卡各 1,000 題，由小學 P5–P6 自動漸進至 DSE 同大學學術寫作！
           </p>
         </div>
         <button
@@ -54,7 +103,7 @@ export default function WritingView({ onRecordAnswer, onUseHint, onOpenCheatShee
         >
           <Bug size={19} />
           <span>小老師捉蟲</span>
-          <small>{PROOFREADING_ITEMS.length} 題</small>
+          <small>{cp('proofreading').mastered?.length || 0} / {COUNTS_BY_CATEGORY.proofreading}</small>
         </button>
         <button
           id="writing-tab-unscramble"
@@ -64,7 +113,7 @@ export default function WritingView({ onRecordAnswer, onUseHint, onOpenCheatShee
         >
           <ListOrdered size={19} />
           <span>句子重組</span>
-          <small>{UNSCRAMBLE_ITEMS.length} 題</small>
+          <small>{cp('unscramble').mastered?.length || 0} / {COUNTS_BY_CATEGORY.unscramble}</small>
         </button>
         <button
           id="writing-tab-upgrade"
@@ -74,32 +123,72 @@ export default function WritingView({ onRecordAnswer, onUseHint, onOpenCheatShee
         >
           <Sparkles size={19} />
           <span>句型升級</span>
-          <small>{UPGRADE_ITEMS.length} 題</small>
+          <small>{cp('upgrade').mastered?.length || 0} / {COUNTS_BY_CATEGORY.upgrade}</small>
         </button>
       </div>
 
-      {subMode === 'proofreading' && (
-        <ProofreadingGame onRecordAnswer={onRecordAnswer} onUseHint={onUseHint} />
-      )}
-      {subMode === 'unscramble' && (
-        <UnscrambleGame onRecordAnswer={onRecordAnswer} onUseHint={onUseHint} />
-      )}
-      {subMode === 'upgrade' && (
-        <UpgradeGame onRecordAnswer={onRecordAnswer} onUseHint={onUseHint} />
+      <div className="level-bar" role="group" aria-label="寫作難度選擇">
+        {['auto', 1, 2, 3, 4, 5].map((lvl) => (
+          <button
+            key={lvl}
+            id={`writing-level-${lvl}`}
+            type="button"
+            className={`level-pill ${String(selectedLevel) === String(lvl) ? 'active' : ''}`}
+            onClick={() => setSelectedLevel(lvl)}
+          >
+            {lvl === 'auto'
+              ? `自動漸進（目前 ${LEVEL_META[cp(subMode).level || 1].short}）`
+              : LEVEL_META[lvl].short}
+          </button>
+        ))}
+      </div>
+
+      {loading && !banks[subMode] ? (
+        <div className="surface-card empty-state">
+          <h3>載入緊 1,000 題寫作題庫…</h3>
+        </div>
+      ) : (
+        <>
+          {subMode === 'proofreading' && (
+            <ProofreadingGame
+              key={`pf-${selectedLevel}-${deck[0]?.id || 'empty'}`}
+              items={deck}
+              onRecordAnswer={onRecordAnswer}
+              onUseHint={onUseHint}
+            />
+          )}
+          {subMode === 'unscramble' && (
+            <UnscrambleGame
+              key={`us-${selectedLevel}-${deck[0]?.id || 'empty'}`}
+              items={deck}
+              onRecordAnswer={onRecordAnswer}
+              onUseHint={onUseHint}
+            />
+          )}
+          {subMode === 'upgrade' && (
+            <UpgradeGame
+              key={`up-${selectedLevel}-${deck[0]?.id || 'empty'}`}
+              items={deck}
+              onRecordAnswer={onRecordAnswer}
+              onUseHint={onUseHint}
+            />
+          )}
+        </>
       )}
     </div>
   );
 }
 
 // 1. 小老師捉蟲（Proofreading）
-function ProofreadingGame({ onRecordAnswer, onUseHint }) {
+function ProofreadingGame({ items, onRecordAnswer, onUseHint }) {
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState(null);
   const [submitted, setSubmitted] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
   const [showHint, setShowHint] = useState(false);
 
-  const item = PROOFREADING_ITEMS[idx % PROOFREADING_ITEMS.length];
+  const item = items[idx % items.length];
+  const lvlMeta = LEVEL_META[item.level || 1] || LEVEL_META[1];
 
   const handlePickToken = (i) => {
     if (submitted) return;
@@ -118,7 +207,7 @@ function ProofreadingGame({ onRecordAnswer, onUseHint }) {
   };
 
   const next = () => {
-    setIdx((n) => (n + 1) % PROOFREADING_ITEMS.length);
+    setIdx((n) => (n + 1) % items.length);
     setPicked(null);
     setSubmitted(false);
     setShowHint(false);
@@ -129,7 +218,8 @@ function ProofreadingGame({ onRecordAnswer, onUseHint }) {
       <div className="quiz-meta">
         <div className="quiz-tags">
           <span className="tag tag-amber">小老師捉蟲</span>
-          <span className="tag tag-soft">第 {idx + 1} / {PROOFREADING_ITEMS.length} 句</span>
+          <span className={`tag tag-${lvlMeta.color}`}>{lvlMeta.short}</span>
+          <span className="tag tag-soft">第 {idx + 1} / {items.length} 句</span>
         </div>
         {!submitted && (
           <button
@@ -200,9 +290,10 @@ function ProofreadingGame({ onRecordAnswer, onUseHint }) {
 }
 
 // 2. 句子重組（Sentence Builder）
-function UnscrambleGame({ onRecordAnswer, onUseHint }) {
+function UnscrambleGame({ items, onRecordAnswer, onUseHint }) {
   const [idx, setIdx] = useState(0);
-  const item = UNSCRAMBLE_ITEMS[idx % UNSCRAMBLE_ITEMS.length];
+  const item = items[idx % items.length];
+  const lvlMeta = LEVEL_META[item.level || 1] || LEVEL_META[1];
 
   const initialBank = useMemo(
     () => shuffle(item.words.map((w, i) => ({ id: `${i}-${w}`, word: w }))),
@@ -233,7 +324,7 @@ function UnscrambleGame({ onRecordAnswer, onUseHint }) {
   };
 
   const next = () => {
-    setIdx((n) => (n + 1) % UNSCRAMBLE_ITEMS.length);
+    setIdx((n) => (n + 1) % items.length);
     setSelected([]);
     setSubmitted(false);
     setShowHint(false);
@@ -244,7 +335,8 @@ function UnscrambleGame({ onRecordAnswer, onUseHint }) {
       <div className="quiz-meta">
         <div className="quiz-tags">
           <span className="tag tag-rose">句子重組</span>
-          <span className="tag tag-soft">第 {idx + 1} / {UNSCRAMBLE_ITEMS.length} 句</span>
+          <span className={`tag tag-${lvlMeta.color}`}>{lvlMeta.short}</span>
+          <span className="tag tag-soft">第 {idx + 1} / {items.length} 句</span>
         </div>
         <div className="quiz-tools">
           <button
@@ -287,7 +379,6 @@ function UnscrambleGame({ onRecordAnswer, onUseHint }) {
         </div>
       )}
 
-      {/* Selected answer tray */}
       <div className="word-tokens" aria-label="已排列句子">
         {selected.length === 0 ? (
           <span className="muted" style={{ fontSize: '0.9rem', fontWeight: 600 }}>
@@ -308,7 +399,6 @@ function UnscrambleGame({ onRecordAnswer, onUseHint }) {
         )}
       </div>
 
-      {/* Word bank */}
       {!submitted && (
         <>
           <div className="sentence-bank">
@@ -359,14 +449,15 @@ function UnscrambleGame({ onRecordAnswer, onUseHint }) {
 }
 
 // 3. 句型升級挑戰（Sentence Upgrade）
-function UpgradeGame({ onRecordAnswer, onUseHint }) {
+function UpgradeGame({ items, onRecordAnswer, onUseHint }) {
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState(null);
   const [submitted, setSubmitted] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
   const [showHint, setShowHint] = useState(false);
 
-  const item = UPGRADE_ITEMS[idx % UPGRADE_ITEMS.length];
+  const item = items[idx % items.length];
+  const lvlMeta = LEVEL_META[item.level || 1] || LEVEL_META[1];
   const shuffledOpts = useMemo(() => shuffle(item.options), [item]);
 
   const handlePick = (opt) => {
@@ -386,7 +477,7 @@ function UpgradeGame({ onRecordAnswer, onUseHint }) {
   };
 
   const next = () => {
-    setIdx((n) => (n + 1) % UPGRADE_ITEMS.length);
+    setIdx((n) => (n + 1) % items.length);
     setPicked(null);
     setSubmitted(false);
     setShowHint(false);
@@ -397,7 +488,8 @@ function UpgradeGame({ onRecordAnswer, onUseHint }) {
       <div className="quiz-meta">
         <div className="quiz-tags">
           <span className="tag tag-teal">句型升級挑戰</span>
-          <span className="tag tag-soft">第 {idx + 1} / {UPGRADE_ITEMS.length} 題</span>
+          <span className={`tag tag-${lvlMeta.color}`}>{lvlMeta.short}</span>
+          <span className="tag tag-soft">第 {idx + 1} / {items.length} 題</span>
         </div>
         <div className="quiz-tools">
           <button

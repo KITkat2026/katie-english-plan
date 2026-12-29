@@ -271,6 +271,37 @@ export default function ReportView({
         </div>
       </section>
 
+      {/* Progressive Level Overview (6 x 1,000) */}
+      <section className="surface-card">
+        <div className="section-head">
+          <h2 className="section-title">各範疇難度進度（小學 → 大學）</h2>
+          <span className="section-hint">共 6,000 題 · 每項 1,000 題</span>
+        </div>
+        <div className="level-progress-grid">
+          {['confusing', 'tenses', 'prepositions', 'proofreading', 'unscramble', 'upgrade'].map((catKey) => {
+            const prog = state.categoryProgress?.[catKey] || { level: 1, mastered: [], answered: 0 };
+            const lvl = LEVEL_META[prog.level || 1] || LEVEL_META[1];
+            const masteredCount = prog.mastered?.length || 0;
+            const total = COUNTS_BY_CATEGORY[catKey] || 1000;
+            const pct = Math.min(100, Math.round((masteredCount / total) * 100));
+            return (
+              <div key={catKey} className="level-prog-card">
+                <div className="flex-between">
+                  <strong style={{ fontSize: '0.9rem' }}>{CATEGORIES[catKey]?.label || catKey}</strong>
+                  <span className={`tag tag-${lvl.color}`}>{lvl.short}</span>
+                </div>
+                <div className="progress-track">
+                  <div className="progress-fill" style={{ width: `${Math.max(masteredCount > 0 ? 3 : 0, pct)}%` }} />
+                </div>
+                <div className="muted" style={{ fontSize: '0.75rem', fontWeight: 700 }}>
+                  已掌握 {masteredCount} / {total} 題（{pct}%）
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
       {/* Email Report Sender & Preview */}
       <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="flex-between">

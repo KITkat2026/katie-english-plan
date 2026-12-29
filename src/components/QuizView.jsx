@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import {
   ArrowLeft,
   Volume2,
@@ -8,7 +8,7 @@ import {
   RotateCcw,
   Home,
 } from 'lucide-react';
-import { CATEGORIES } from '../data/questions';
+import { CATEGORIES, LEVEL_META } from '../data/questions';
 import { speakEnglish } from '../utils/tts';
 import FeedbackCard from './FeedbackCard';
 import mascotImg from '../assets/mascot.jpg';
@@ -26,6 +26,9 @@ export default function QuizView({
   title,
   questions,
   isReviewMode = false,
+  selectedLevel = 'auto',
+  onChangeLevel,
+  isLoading = false,
   onRecordAnswer,
   onUseHint,
   onOpenCheatSheet,
@@ -40,14 +43,6 @@ export default function QuizView({
   const [showHint, setShowHint] = useState(false);
   const [sessionStats, setSessionStats] = useState({ total: 0, correct: 0, xpEarned: 0 });
   const [finished, setFinished] = useState(false);
-
-  // Sync if questions prop changes on remount
-  useEffect(() => {
-    setDeck(questions);
-    setIndex(0);
-    setFinished(false);
-    setSessionStats({ total: 0, correct: 0, xpEarned: 0 });
-  }, [questions]);
 
   const current = deck[index];
 
@@ -225,6 +220,17 @@ export default function QuizView({
     );
   };
 
+  if (isLoading) {
+    return (
+      <div className="summary-card">
+        <h2>載入緊 1,000 題題庫…</h2>
+        <p className="muted">第一次開啟會快取到本地，之後即開即用！</p>
+      </div>
+    );
+  }
+
+  const lvlMeta = LEVEL_META[current.level || 1] || LEVEL_META[1];
+
   return (
     <div className="quiz-wrap">
       <div className="quiz-topbar">
@@ -244,10 +250,27 @@ export default function QuizView({
         </div>
       </div>
 
+      {!isReviewMode && onChangeLevel && (
+        <div className="level-bar" role="group" aria-label="難度選擇">
+          {['auto', 1, 2, 3, 4, 5].map((lvl) => (
+            <button
+              key={lvl}
+              id={`quiz-level-${lvl}`}
+              type="button"
+              className={`level-pill ${String(selectedLevel) === String(lvl) ? 'active' : ''}`}
+              onClick={() => onChangeLevel(lvl)}
+            >
+              {lvl === 'auto' ? '自動漸進' : LEVEL_META[lvl].short}
+            </button>
+          ))}
+        </div>
+      )}
+
       <article key={current.id} className="quiz-card">
         <div className="quiz-meta">
           <div className="quiz-tags">
             <span className={`tag tag-${catInfo.color}`}>{catInfo.label}</span>
+            <span className={`tag tag-${lvlMeta.color}`}>{lvlMeta.short}</span>
             <span className="tag tag-soft">
               {current.type === 'mc' ? '選擇題' : '填充題'}
             </span>

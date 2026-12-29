@@ -10,8 +10,15 @@ import {
 } from 'lucide-react';
 import mascotImg from './assets/mascot.jpg';
 import {
+  CATEGORIES,
+  LEVEL_META,
   QUIZ_QUESTIONS,
 } from './data/questions';
+import {
+  loadCategoryBank,
+  loadMixedQuizBank,
+  pickProgressiveItems,
+} from './utils/bankLoader';
 import {
   IDLE_PAUSE_SECONDS,
   createDefaultState,
@@ -45,7 +52,15 @@ function shuffle(arr) {
 export default function App() {
   const [state, setState] = useState(() => loadLocalState());
   const [view, setView] = useState('home'); // home | quiz | speed | writing | wrongbook | report
-  const [quizSession, setQuizSession] = useState({ title: '', questions: [], isReviewMode: false });
+  const [quizSession, setQuizSession] = useState({
+    mode: 'mixed',
+    title: '',
+    questions: [],
+    isReviewMode: false,
+    selectedLevel: 'auto',
+    isLoading: false,
+  });
+  const [speedPool, setSpeedPool] = useState([]);
   const [cheatOpen, setCheatOpen] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [pauseReason, setPauseReason] = useState(''); // 'idle' | 'hidden'
@@ -236,41 +251,85 @@ export default function App() {
   const wrongBookCount = Object.keys(state.wrongBook || {}).length;
   const metGoal = todayRecord.activeSec >= todayRecord.targetSec;
 
-  const handleStartQuiz = (mode) => {
+  const handleStartQuiz = async (mode, overrideLevel = 'auto') => {
+    const titles = {
+      mixed: '綜合易錯特訓',
+      confusing: '易混淆字擂台',
+      tenses: '時態文法挑戰',
+      prepositions: '介詞小偵探',
+    };
+    const title = titles[mode] || '綜合易錯特訓';
+    setView('quiz');
+    setQuizSession({
+      mode,
+      title,
+      questions: QUIZ_QUESTIONS.slice(0, 12),
+      isReviewMode: false,
+      selectedLevel: overrideLevel,
+      isLoading: true,
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    const progMap = stateRef.current.categoryProgress || {};
     if (mode === 'mixed') {
-      setQuizSession({
-        title: '綜合易錯特訓',
-        questions: shuffle(QUIZ_QUESTIONS).slice(0, 12),
-        isReviewMode: false,
+      const banks = await loadMixedQuizBank();
+      const cw = pickProgressiveItems(banks.confusing, {
+        currentLevel: progMap.confusing?.level || 1,
+        modeLevel: overrideLevel,
+        masteredIds: progMap.confusing?.mastered || [],
+        count: 4,
       });
-    } else if (mode === 'confusing') {
-      setQuizSession({
-        title: '易混淆字擂台',
-        questions: shuffle(QUIZ_QUESTIONS.filter((q) => q.category === 'confusing')),
-        isReviewMode: false,
+      const tg = pickProgressiveItems(banks.tenses, {
+        currentLevel: progMap.tenses?.level || 1,
+        modeLevel: overrideLevel,
+        masteredIds: progMap.tenses?.mastered || [],
+        count: 4,
       });
-    } else if (mode === 'tenses') {
-      setQuizSession({
-        title: '時態文法挑戰',
-        questions: shuffle(QUIZ_QUESTIONS.filter((q) => q.category === 'tenses')),
-        isReviewMode: false,
+      const pr = pickProgressiveItems(banks.prepositions, {
+        currentLevel: progMap.prepositions?.level || 1,
+        modeLevel: overrideLevel,
+        masteredIds: progMap.prepositions?.mastered || [],
+        count: 4,
       });
-    } else if (mode === 'prepositions') {
       setQuizSession({
-        title: '介詞小偵探',
-        questions: shuffle(QUIZ_QUESTIONS.filter((q) => q.category === 'prepositions')),
+        mode,
+        title,
+        questions: [...cw, ...tg, ...pr].sort((a, b) => (a.level || 1) - (b.level || 1)),
         isReviewMode: false,
+        selectedLevel: overrideLevel,
+        isLoading: false,
+      });
+    } else {
+      const bank = await loadCategoryBank(mode);
+      const picked = pickProgressiveItems(bank, {
+        currentLevel: progMap[mode]?.level || 1,
+        modeLevel: overrideLevel,
+        masteredIds: progMap[mode]?.mastered || [],
+        count: 15,
+      });
+      setQuizSession({
+        mode,
+        title,
+        questions: picked,
+        isReviewMode: false,
+        selectedLevel: overrideLevel,
+        isLoading: false,
       });
     }
-    setView('quiz');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleChangeQuizLevel = (nextLvl) => {
+    handleStartQuiz(quizSession.mode, nextLvl);
   };
 
   const handleStartReview = (reviewQuestions) => {
     setQuizSession({
+      mode: 'review',
       title: '錯題清倉特訓',
       questions: shuffle(reviewQuestions),
       isReviewMode: true,
+      selectedLevel: 'auto',
+      isLoading: false,
     });
     setView('quiz');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -287,6 +346,41 @@ export default function App() {
         const nextStreak = isCorrect ? (rolled.profile.currentStreak || 0) + 1 : 0;
         const nextBestStreak = Math.max(rolled.profile.bestStreak || 0, nextStreak);
 
+        // Adaptive progressive difficulty update per category (Lv.1 小學 -> Lv.5 大學)
+        const nextCategoryProgress = { ...(rolled.categoryProgress || {}) };
+        let levelToast = null;
+        if (['confusing', 'tenses', 'prepositions', 'proofreading', 'unscramble', 'upgrade'].includes(cat)) {
+          const cp = nextCategoryProgress[cat] || {
+            level: 1,
+            streak: 0,
+            missStreak: 0,
+            answered: 0,
+            mastered: [],
+          };
+          const masteredSet = new Set(cp.mastered || []);
+          let nextLevel = cp.level || 1;
+          let nextCatStreak = isCorrect ? (cp.streak || 0) + 1 : 0;
+          let nextMissStreak = isCorrect ? 0 : (cp.missStreak || 0) + 1;
+          if (isCorrect) {
+            masteredSet.add(question.id);
+            if (nextCatStreak >= 5 && nextLevel < 5) {
+              nextLevel += 1;
+              nextCatStreak = 0;
+              levelToast = `太勁啦！「${CATEGORIES[cat]?.label || cat}」升到 ${LEVEL_META[nextLevel].short}（${LEVEL_META[nextLevel].label}）！`;
+            }
+          } else if (nextMissStreak >= 3 && nextLevel > 1) {
+            nextLevel -= 1;
+            nextMissStreak = 0;
+          }
+          nextCategoryProgress[cat] = {
+            level: nextLevel,
+            streak: nextCatStreak,
+            missStreak: nextMissStreak,
+            answered: (cp.answered || 0) + 1,
+            mastered: Array.from(masteredSet),
+          };
+        }
+
         const nextWrongBook = { ...(rolled.wrongBook || {}) };
         let nextClearedCount = rolled.profile.clearedWrongCount || 0;
 
@@ -295,10 +389,34 @@ export default function App() {
           nextWrongBook[question.id] = {
             id: question.id,
             category: cat,
+            level: question.level || 1,
             misses: (existing?.misses || 0) + 1,
             reviewStreak: 0,
             lastMissedAt: Date.now(),
             lastUserAnswer: userAnswer,
+            rightAnswer,
+            snapshot: {
+              id: question.id,
+              category: cat,
+              level: question.level || 1,
+              type: question.type,
+              prompt: question.prompt,
+              zhPrompt: question.zhPrompt,
+              original: question.original,
+              goal: question.goal,
+              options: question.options,
+              accept: question.accept,
+              answer: question.answer,
+              tokens: question.tokens,
+              wrongIndex: question.wrongIndex,
+              fix: question.fix,
+              words: question.words,
+              zh: question.zh,
+              example: question.example,
+              contrast: question.contrast,
+              tip: question.tip,
+              hint: question.hint,
+            },
           };
         } else if (isReviewMode && nextWrongBook[question.id]) {
           const nextRev = (nextWrongBook[question.id].reviewStreak || 0) + 1;
@@ -357,11 +475,14 @@ export default function App() {
             },
           },
           wrongBook: nextWrongBook,
+          categoryProgress: nextCategoryProgress,
         };
 
         const { badges, newlyUnlocked } = evaluateBadges(nextState);
         nextState.profile.badges = badges;
-        if (newlyUnlocked.length > 0) {
+        if (levelToast) {
+          setTimeout(() => showToast(levelToast), 200);
+        } else if (newlyUnlocked.length > 0) {
           setTimeout(() => showToast(`解鎖新徽章：${newlyUnlocked[0].name}`), 250);
         }
         return nextState;
@@ -496,6 +617,14 @@ export default function App() {
   const handleNav = (id) => {
     setView(id);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (id === 'speed' && speedPool.length === 0) {
+      loadMixedQuizBank().then((banks) => {
+        const allMc = [...banks.confusing, ...banks.tenses, ...banks.prepositions].filter(
+          (q) => q.type === 'mc'
+        );
+        setSpeedPool(allMc);
+      });
+    }
   };
 
   return (
@@ -511,7 +640,7 @@ export default function App() {
             <img src={mascotImg} alt="Katie改進計劃" className="brand-avatar" />
             <div className="brand-text">
               <span className="brand-title">Katie改進計劃</span>
-              <span className="brand-subtitle">P5–P6 英文文法與寫作</span>
+              <span className="brand-subtitle">小學至大學 · 6,000 題</span>
             </div>
           </button>
 
@@ -596,9 +725,13 @@ export default function App() {
 
         {view === 'quiz' && (
           <QuizView
+            key={`${quizSession.mode}-${quizSession.selectedLevel}-${quizSession.isLoading ? 'loading' : quizSession.questions[0]?.id || 'empty'}`}
             title={quizSession.title}
             questions={quizSession.questions}
             isReviewMode={quizSession.isReviewMode}
+            selectedLevel={quizSession.selectedLevel}
+            onChangeLevel={handleChangeQuizLevel}
+            isLoading={quizSession.isLoading}
             onRecordAnswer={handleRecordAnswer}
             onUseHint={handleUseHint}
             onOpenCheatSheet={() => setCheatOpen(true)}
@@ -609,6 +742,7 @@ export default function App() {
         {view === 'speed' && (
           <SpeedRunView
             bestEver={state.profile.speedBestEver}
+            pool={speedPool}
             onRecordAnswer={handleRecordAnswer}
             onFinishSpeedRun={handleFinishSpeedRun}
             onExit={() => handleNav('home')}
@@ -617,6 +751,7 @@ export default function App() {
 
         {view === 'writing' && (
           <WritingView
+            categoryProgress={state.categoryProgress}
             onRecordAnswer={handleRecordAnswer}
             onUseHint={handleUseHint}
             onOpenCheatSheet={() => setCheatOpen(true)}

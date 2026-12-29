@@ -99,8 +99,17 @@ export function createDefaultState() {
     days: {
       [todayKey]: createEmptyDayRecord(todayKey, 0),
     },
-    // wrongBook: { [questionId]: { id, category, misses, reviewStreak, lastMissedAt, lastUserAnswer } }
+    // wrongBook: { [questionId]: { id, category, level, misses, reviewStreak, lastMissedAt, lastUserAnswer, snapshot? } }
     wrongBook: {},
+    // categoryProgress: { [cat]: { level: 1..5, streak: 0, missStreak: 0, answered: 0, mastered: [] } }
+    categoryProgress: {
+      confusing: { level: 1, streak: 0, missStreak: 0, answered: 0, mastered: [] },
+      tenses: { level: 1, streak: 0, missStreak: 0, answered: 0, mastered: [] },
+      prepositions: { level: 1, streak: 0, missStreak: 0, answered: 0, mastered: [] },
+      proofreading: { level: 1, streak: 0, missStreak: 0, answered: 0, mastered: [] },
+      unscramble: { level: 1, streak: 0, missStreak: 0, answered: 0, mastered: [] },
+      upgrade: { level: 1, streak: 0, missStreak: 0, answered: 0, mastered: [] },
+    },
     lastSeenDateKey: todayKey,
   };
 }
@@ -223,6 +232,10 @@ export function loadLocalState() {
       },
       days: parsed.days || base.days,
       wrongBook: parsed.wrongBook || {},
+      categoryProgress: {
+        ...base.categoryProgress,
+        ...(parsed.categoryProgress || {}),
+      },
     };
     return ensureTodayRollover(merged);
   } catch {
@@ -296,6 +309,7 @@ export async function pushCloudState(state) {
     },
     days: state.days,
     wrongBook: state.wrongBook,
+    categoryProgress: state.categoryProgress,
     lastSeenDateKey: state.lastSeenDateKey,
   };
 
