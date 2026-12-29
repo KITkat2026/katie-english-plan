@@ -20,17 +20,23 @@ const SEED_FALLBACK = {
 
 export async function loadCategoryBank(category) {
   if (cache.has(category)) return cache.get(category);
-  try {
-    const res = await fetch(`./bank/${category}.json`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const items = await res.json();
-    if (Array.isArray(items) && items.length > 0) {
-      cache.set(category, items);
-      items.forEach((item) => byIdCache.set(item.id, item));
-      return items;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(`./bank/${category}.json`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const items = await res.json();
+      if (Array.isArray(items) && items.length > 0) {
+        cache.set(category, items);
+        items.forEach((item) => byIdCache.set(item.id, item));
+        return items;
+      }
+    } catch (err) {
+      if (attempt === 1) {
+        console.warn(`Failed to fetch bank ${category}, using seed fallback:`, err);
+      } else {
+        await new Promise((r) => setTimeout(r, 200));
+      }
     }
-  } catch (err) {
-    console.warn(`Failed to fetch bank ${category}, using seed fallback:`, err);
   }
   const fallback = SEED_FALLBACK[category] || [];
   fallback.forEach((item) => byIdCache.set(item.id, item));
@@ -61,12 +67,14 @@ function shuffle(arr) {
 
 // 根據當前等級揀選漸進題組：優先未掌握題目，auto 模式會混入少量下一級挑戰題
 export function pickProgressiveItems(items, { currentLevel = 1, modeLevel = 'auto', masteredIds = [], count = 12 } = {}) {
+  if (!Array.isArray(items) || items.length === 0) return [];
   const masteredSet = new Set(masteredIds);
   if (modeLevel !== 'auto') {
     const lvl = Number(modeLevel);
     const tier = items.filter((q) => (q.level || 1) === lvl);
-    const fresh = tier.filter((q) => !masteredSet.has(q.id));
-    const pool = fresh.length >= count ? fresh : [...shuffle(fresh), ...shuffle(tier.filter((q) => masteredSet.has(q.id)))];
+    const source = tier.length > 0 ? tier : items;
+    const fresh = source.filter((q) => !masteredSet.has(q.id));
+    const pool = fresh.length >= count ? fresh : [...shuffle(fresh), ...shuffle(source.filter((q) => masteredSet.has(q.id)))];
     return shuffle(pool.slice(0, count));
   }
 

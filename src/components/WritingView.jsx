@@ -44,16 +44,14 @@ export default function WritingView({
   const [subMode, setSubMode] = useState('proofreading'); // proofreading | unscramble | upgrade
   const [selectedLevel, setSelectedLevel] = useState('auto'); // auto | 1..5
   const [banks, setBanks] = useState({});
-  const [loading, setLoading] = useState(false);
+  const isLoadingBank = !banks[subMode];
 
   useEffect(() => {
     let active = true;
     if (banks[subMode]) return undefined;
-    setLoading(true);
     loadCategoryBank(subMode).then((items) => {
       if (!active) return;
       setBanks((prev) => ({ ...prev, [subMode]: items }));
-      setLoading(false);
     });
     return () => {
       active = false;
@@ -143,9 +141,20 @@ export default function WritingView({
         ))}
       </div>
 
-      {loading && !banks[subMode] ? (
+      {isLoadingBank ? (
         <div className="surface-card empty-state">
           <h3>載入緊 1,000 題寫作題庫…</h3>
+        </div>
+      ) : deck.length === 0 ? (
+        <div className="surface-card empty-state">
+          <h3>此難度暫時未能載入</h3>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setSelectedLevel('auto')}
+          >
+            切換返「自動漸進」
+          </button>
         </div>
       ) : (
         <>

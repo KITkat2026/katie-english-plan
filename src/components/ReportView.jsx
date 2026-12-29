@@ -23,7 +23,7 @@ import {
   buildReportData,
   sendParentEmailReport,
 } from '../utils/emailReport';
-import { CATEGORIES } from '../data/questions';
+import { CATEGORIES, COUNTS_BY_CATEGORY, LEVEL_META } from '../data/questions';
 
 export default function ReportView({
   state,
