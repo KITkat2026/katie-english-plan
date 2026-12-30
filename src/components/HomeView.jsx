@@ -29,6 +29,8 @@ export default function HomeView({
   todayRecord,
   isPaused,
   wrongBookCount,
+  preferredLevel = 'auto',
+  onChangePreferredLevel,
   onStartQuiz,
   onOpenView,
   onOpenCheatSheet,
@@ -297,6 +299,42 @@ export default function HomeView({
           <span className="stat-sub">
             {shortfallSec > 0 ? `未完 ${formatMinutesText(shortfallSec)} 會累計` : '冇欠時，維持 30 分'}
           </span>
+        </div>
+      </section>
+
+      {/* Global Level Selector — always visible on both mobile and desktop */}
+      <section className="surface-card" style={{ padding: '16px 18px' }}>
+        <div className="section-head" style={{ marginBottom: 10 }}>
+          <h2 className="section-title" style={{ fontSize: '1.02rem' }}>選擇學習程度</h2>
+          <span className="section-hint">
+            {preferredLevel === 'auto'
+              ? '目前：自動漸進（答啱自動升去大學）'
+              : `目前鎖定：${LEVEL_META[preferredLevel]?.label || ''}`}
+          </span>
+        </div>
+        <div className="home-level-grid" role="group" aria-label="學習程度選擇">
+          {[
+            { key: 'auto', label: '自動漸進', sub: '小學→大學' },
+            { key: 1, label: '小學', sub: 'Lv.1 P5–P6' },
+            { key: 2, label: '初中', sub: 'Lv.2 S1–S3' },
+            { key: 3, label: '高中', sub: 'Lv.3 S4–S5' },
+            { key: 4, label: 'DSE', sub: 'Lv.4 衝星' },
+            { key: 5, label: '大學', sub: 'Lv.5 學術' },
+          ].map((opt) => {
+            const active = String(preferredLevel) === String(opt.key);
+            return (
+              <button
+                key={opt.key}
+                id={`home-level-${opt.key}`}
+                type="button"
+                className={`home-level-btn ${active ? 'active' : ''}`}
+                onClick={() => onChangePreferredLevel?.(opt.key)}
+              >
+                <span className="home-level-main">{opt.label}</span>
+                <span className="home-level-sub">{opt.sub}</span>
+              </button>
+            );
+          })}
         </div>
       </section>
 

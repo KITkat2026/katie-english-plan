@@ -92,6 +92,7 @@ export function createDefaultState() {
       parentEmail: '',
       studentDisplayName: 'Katie',
       autoPromptReport: true,
+      preferredLevel: 'auto', // 'auto' | 1 | 2 | 3 | 4 | 5
       familyCode: '',
       supabaseUrl: import.meta.env.VITE_SUPABASE_URL || '',
       supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
@@ -305,6 +306,7 @@ export async function pushCloudState(state) {
       parentEmail: state.settings.parentEmail,
       studentDisplayName: state.settings.studentDisplayName,
       autoPromptReport: state.settings.autoPromptReport,
+      preferredLevel: state.settings.preferredLevel || 'auto',
       familyCode,
     },
     days: state.days,

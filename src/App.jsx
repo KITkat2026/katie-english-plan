@@ -251,7 +251,23 @@ export default function App() {
   const wrongBookCount = Object.keys(state.wrongBook || {}).length;
   const metGoal = todayRecord.activeSec >= todayRecord.targetSec;
 
-  const handleStartQuiz = async (mode, overrideLevel = 'auto') => {
+  const preferredLevel = state.settings?.preferredLevel ?? 'auto';
+
+  const handleChangePreferredLevel = (nextLvl) => {
+    setState((prev) => ({
+      ...prev,
+      updatedAt: Date.now(),
+      settings: { ...prev.settings, preferredLevel: nextLvl },
+    }));
+    const label =
+      nextLvl === 'auto'
+        ? '自動漸進（小學→大學）'
+        : `${LEVEL_META[nextLvl]?.label || ''}`;
+    showToast(`已切換學習程度：${label}`);
+  };
+
+  const handleStartQuiz = async (mode, overrideLevel) => {
+    const targetLevel = overrideLevel !== undefined ? overrideLevel : preferredLevel;
     const titles = {
       mixed: '綜合易錯特訓',
       confusing: '易混淆字擂台',
@@ -265,7 +281,7 @@ export default function App() {
       title,
       questions: QUIZ_QUESTIONS.slice(0, 12),
       isReviewMode: false,
-      selectedLevel: overrideLevel,
+      selectedLevel: targetLevel,
       isLoading: true,
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -275,19 +291,19 @@ export default function App() {
       const banks = await loadMixedQuizBank();
       const cw = pickProgressiveItems(banks.confusing, {
         currentLevel: progMap.confusing?.level || 1,
-        modeLevel: overrideLevel,
+        modeLevel: targetLevel,
         masteredIds: progMap.confusing?.mastered || [],
         count: 4,
       });
       const tg = pickProgressiveItems(banks.tenses, {
         currentLevel: progMap.tenses?.level || 1,
-        modeLevel: overrideLevel,
+        modeLevel: targetLevel,
         masteredIds: progMap.tenses?.mastered || [],
         count: 4,
       });
       const pr = pickProgressiveItems(banks.prepositions, {
         currentLevel: progMap.prepositions?.level || 1,
-        modeLevel: overrideLevel,
+        modeLevel: targetLevel,
         masteredIds: progMap.prepositions?.mastered || [],
         count: 4,
       });
@@ -296,14 +312,14 @@ export default function App() {
         title,
         questions: [...cw, ...tg, ...pr].sort((a, b) => (a.level || 1) - (b.level || 1)),
         isReviewMode: false,
-        selectedLevel: overrideLevel,
+        selectedLevel: targetLevel,
         isLoading: false,
       });
     } else {
       const bank = await loadCategoryBank(mode);
       const picked = pickProgressiveItems(bank, {
         currentLevel: progMap[mode]?.level || 1,
-        modeLevel: overrideLevel,
+        modeLevel: targetLevel,
         masteredIds: progMap[mode]?.mastered || [],
         count: 15,
       });
@@ -312,13 +328,18 @@ export default function App() {
         title,
         questions: picked,
         isReviewMode: false,
-        selectedLevel: overrideLevel,
+        selectedLevel: targetLevel,
         isLoading: false,
       });
     }
   };
 
   const handleChangeQuizLevel = (nextLvl) => {
+    setState((prev) => ({
+      ...prev,
+      updatedAt: Date.now(),
+      settings: { ...prev.settings, preferredLevel: nextLvl },
+    }));
     handleStartQuiz(quizSession.mode, nextLvl);
   };
 
@@ -717,6 +738,8 @@ export default function App() {
             todayRecord={todayRecord}
             isPaused={isPaused}
             wrongBookCount={wrongBookCount}
+            preferredLevel={preferredLevel}
+            onChangePreferredLevel={handleChangePreferredLevel}
             onStartQuiz={handleStartQuiz}
             onOpenView={handleNav}
             onOpenCheatSheet={() => setCheatOpen(true)}
@@ -742,7 +765,11 @@ export default function App() {
         {view === 'speed' && (
           <SpeedRunView
             bestEver={state.profile.speedBestEver}
-            pool={speedPool}
+            pool={
+              preferredLevel === 'auto'
+                ? speedPool
+                : speedPool.filter((q) => (q.level || 1) === Number(preferredLevel))
+            }
             onRecordAnswer={handleRecordAnswer}
             onFinishSpeedRun={handleFinishSpeedRun}
             onExit={() => handleNav('home')}
@@ -752,6 +779,8 @@ export default function App() {
         {view === 'writing' && (
           <WritingView
             categoryProgress={state.categoryProgress}
+            preferredLevel={preferredLevel}
+            onChangePreferredLevel={handleChangePreferredLevel}
             onRecordAnswer={handleRecordAnswer}
             onUseHint={handleUseHint}
             onOpenCheatSheet={() => setCheatOpen(true)}

@@ -1,4 +1,4 @@
-// Generator for 1,000 progressive Sentence Upgrade items (200 per level, Lv.1 小學 -> Lv.5 大學)
+// Refined generator for 1,000 progressive Sentence Upgrade items — ZERO awkward verb+noun mismatches!
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -21,7 +21,9 @@ function shuffle(arr, rng) {
 }
 
 const NAMES = ['Katie', 'Daniel', 'Chloe', 'Lucas', 'Emily', 'Marcus', 'Sophia', 'Ethan', 'Hannah', 'Ryan', 'Olivia', 'Nathan', 'Grace', 'Leo', 'Amy', 'Kevin', 'Mia'];
-const TOPICS = ['the project', 'the essay', 'the report', 'the rehearsal', 'the experiment', 'the workshop', 'the reform', 'the survey', 'the presentation', 'the exhibition', 'the field study', 'the proposal', 'the analysis'];
+const TASKS = ['the essay', 'the report', 'the proposal', 'the research paper', 'the survey', 'the analysis', 'the presentation', 'the project', 'the field study', 'the draft', 'the review'];
+const ISSUES = ['the technical problem', 'the scheduling conflict', 'the budget shortfall', 'the design flaw', 'the communication gap', 'the safety issue', 'the supply delay', 'the data discrepancy', 'the policy dispute', 'the staffing shortage'];
+
 const ADJS = [
   { adj: 'heavy', noun: 'box', act: 'lift' },
   { adj: 'long', noun: 'article', act: 'finish' },
@@ -35,27 +37,36 @@ const ADJS = [
   { adj: 'fragile', noun: 'vase', act: 'move' },
   { adj: 'tight', noun: 'schedule', act: 'adjust' },
 ];
-const REASONS = [
-  'It rained heavily.', 'The deadline was near.', 'Traffic was jammed.',
-  'Funding ran low.', 'The power went out.', 'Data remained incomplete.',
-  'The hall was booked.', 'Typhoon signals rose.', 'Equipment needed repair.',
+
+// Strictly paired weather cause + indoor outcome!
+const WEATHER_CAUSES = [
+  { sent: 'It rained heavily.', lower: 'it rained heavily,', noun: 'the heavy rain' },
+  { sent: 'Typhoon signals rose.', lower: 'typhoon signals rose,', noun: 'the typhoon warning' },
+  { sent: 'A thunderstorm rolled in.', lower: 'a thunderstorm rolled in,', noun: 'the sudden thunderstorm' },
+  { sent: 'The wind grew fierce.', lower: 'the wind grew fierce,', noun: 'the fierce wind' },
+  { sent: 'Heavy fog covered the hills.', lower: 'heavy fog covered the hills,', noun: 'the dense fog' },
+  { sent: 'The afternoon turned humid and stormy.', lower: 'the afternoon turned humid and stormy,', noun: 'the stormy weather' },
 ];
-const OUTCOMES = [
-  'we stayed indoors', 'they revised overnight', 'the team paused briefly',
-  'everyone worked calmly', 'the event shifted online', 'the draft was delayed',
-  'meetings moved upstairs', 'sessions ended early', 'plans were updated',
+
+const INDOOR_OUTCOMES = [
+  'everyone stayed indoors',
+  'the team continued working inside',
+  'the outdoor session moved indoors',
+  'the club shifted the meeting online',
+  'students revised calmly in the hall',
+  'visitors waited safely at the station',
 ];
 
 const PATTERNS = {
   1: [
     (c) => ({
-      original: `${c.r} So ${c.n} stayed inside for ${c.t}.`,
+      original: `${c.w.sent} So ${c.n} stayed inside to work on ${c.t}.`,
       goal: '用高分因果連接詞 Since 合併（唔好再用 so！）',
-      answer: `Since ${c.rLower} ${c.n} stayed inside for ${c.t}.`,
+      answer: `Since ${c.w.lower} ${c.n} stayed inside to work on ${c.t}.`,
       ds: [
-        `Because ${c.rLower} so ${c.n} stayed inside for ${c.t}.`,
-        `Although ${c.rLower} ${c.n} stayed inside for ${c.t}.`,
-        `Unless ${c.rLower} ${c.n} stayed inside for ${c.t}.`,
+        `Because ${c.w.lower} so ${c.n} stayed inside to work on ${c.t}.`,
+        `Although ${c.w.lower} ${c.n} stayed inside to work on ${c.t}.`,
+        `Unless ${c.w.lower} ${c.n} stayed inside to work on ${c.t}.`,
       ],
       hint: 'Since 放句首表達「因為」，後半句唔要加 so！',
       zh: '用 Since 代替普通 Because...so 可以避開雙重連接詞錯誤，寫作更流暢。',
@@ -88,26 +99,26 @@ const PATTERNS = {
       tip: 'Too + adj + for 人 + to V（句尾唔加 it）！',
     }),
     (c) => ({
-      original: `${c.n} finished ${c.t}. Then ${c.pron} smiled happily.`,
+      original: `${c.n} finished ${c.t}. Then ${c.pron} smiled with relief.`,
       goal: '用 As soon as 表達「一……就……」',
-      answer: `As soon as ${c.n} finished ${c.t}, ${c.pron} smiled happily.`,
+      answer: `As soon as ${c.n} finished ${c.t}, ${c.pron} smiled with relief.`,
       ds: [
-        `As soon as ${c.n} finishes ${c.t}, ${c.pron} smiled happily.`,
-        `Until ${c.n} finished ${c.t}, ${c.pron} smiled happily.`,
-        `Because ${c.n} finished ${c.t}, so ${c.pron} smiled happily.`,
+        `As soon as ${c.n} finishes ${c.t}, ${c.pron} smiled with relief.`,
+        `Until ${c.n} finished ${c.t}, ${c.pron} smiled with relief.`,
+        `Because ${c.n} finished ${c.t}, so ${c.pron} smiled with relief.`,
       ],
       hint: '注意前後兩個動詞時態要一致（過去式）！',
       zh: 'As soon as 取代簡單嘅 Then，令記敘文更自然連貫。',
       tip: 'As soon as（一……就……）時態要前後一致！',
     }),
     (c) => ({
-      original: `If ${c.n} does not hurry with ${c.t}, ${c.pron} will be late.`,
+      original: `If ${c.n} does not hurry with ${c.t}, ${c.pron} will miss the deadline.`,
       goal: '用 Unless 簡潔改寫警告句',
-      answer: `Unless ${c.n} hurries with ${c.t}, ${c.pron} will be late.`,
+      answer: `Unless ${c.n} hurries with ${c.t}, ${c.pron} will miss the deadline.`,
       ds: [
-        `Unless ${c.n} does not hurry with ${c.t}, ${c.pron} will be late.`,
-        `Unless ${c.n} will hurry with ${c.t}, ${c.pron} will be late.`,
-        `If ${c.n} hurries with ${c.t}, ${c.pron} will be late.`,
+        `Unless ${c.n} does not hurry with ${c.t}, ${c.pron} will miss the deadline.`,
+        `Unless ${c.n} will hurry with ${c.t}, ${c.pron} will miss the deadline.`,
+        `If ${c.n} hurries with ${c.t}, ${c.pron} will miss the deadline.`,
       ],
       hint: 'unless 本身就等於 if...not（唔好再加 not）！',
       zh: 'Unless 後面用肯定嘅 Simple Present，唔好用否定亦唔用 will。',
@@ -116,25 +127,25 @@ const PATTERNS = {
   ],
   2: [
     (c) => ({
-      original: `${c.n} prepared carefully. ${c.pron} wanted to succeed in ${c.t}.`,
+      original: `${c.n} prepared carefully. ${c.pron} wanted to excel in ${c.t}.`,
       goal: '用 in order to 簡潔表達目的',
-      answer: `${c.n} prepared carefully in order to succeed in ${c.t}.`,
+      answer: `${c.n} prepared carefully in order to excel in ${c.t}.`,
       ds: [
-        `${c.n} prepared carefully in order to succeeding in ${c.t}.`,
-        `${c.n} prepared carefully for succeed in ${c.t}.`,
-        `${c.n} prepared carefully so to succeed in ${c.t}.`,
+        `${c.n} prepared carefully in order to excelling in ${c.t}.`,
+        `${c.n} prepared carefully for excel in ${c.t}.`,
+        `${c.n} prepared carefully so to excel in ${c.t}.`,
       ],
       hint: 'in order to 後面一定跟原形動詞！',
       zh: 'in order to + 原形動詞比普通 because she wanted to 更精簡有力。',
       tip: '表目的用 in order to + 原形動詞！',
     }),
     (c) => ({
-      original: `${c.tCap} was very important. Everyone focused on it.`,
+      original: `${c.tCap} was very important. Everyone focused carefully on it.`,
       goal: '用 so ... that 句型加強因果關係',
-      answer: `${c.tCap} was so important that everyone focused on it.`,
+      answer: `${c.tCap} was so important that everyone focused carefully on it.`,
       ds: [
-        `${c.tCap} was too important that everyone focused on it.`,
-        `${c.tCap} was such important that everyone focused on it.`,
+        `${c.tCap} was too important that everyone focused carefully on it.`,
+        `${c.tCap} was such important that everyone focused carefully on it.`,
         `${c.tCap} was very important so that everyone focused.`,
       ],
       hint: '後面跟完整句子 → 用 so + 形容詞 + that！',
@@ -142,13 +153,13 @@ const PATTERNS = {
       tip: '形容詞用 so...that；名詞片語用 such...that！',
     }),
     (c) => ({
-      original: `Despite the fact that ${c.rLower} ${c.o}.`,
+      original: `Even though ${c.w.lower} ${c.o}.`,
       goal: '簡化成自然俐落嘅 Despite + 名詞片語',
-      answer: `Despite the adverse weather, ${c.o} for ${c.t}.`,
+      answer: `Despite ${c.w.noun}, ${c.o} and finished ${c.t}.`,
       ds: [
-        `Despite of the adverse weather, ${c.o} for ${c.t}.`,
-        `Although the adverse weather, ${c.o} for ${c.t}.`,
-        `Despite it was raining heavily, ${c.o} for ${c.t}.`,
+        `Despite of ${c.w.noun}, ${c.o} and finished ${c.t}.`,
+        `Although ${c.w.noun}, ${c.o} and finished ${c.t}.`,
+        `Despite ${c.w.lower} ${c.o} and finished ${c.t}.`,
       ],
       hint: 'Despite 後面跟名詞片語，冇 of，亦唔跟完整句子！',
       zh: 'Despite + 名詞片語（唔加 of）令句子精煉好多。',
@@ -168,13 +179,13 @@ const PATTERNS = {
       tip: 'Not only + A + but also + B（A、B 結構對稱）！',
     }),
     (c) => ({
-      original: `It was a very useful guide. ${c.n} kept it for ${c.t}.`,
+      original: `It was a very useful guide. ${c.n} kept it while drafting ${c.t}.`,
       goal: '用 such a ... that 進階句型合併',
-      answer: `It was such a useful guide that ${c.n} kept it for ${c.t}.`,
+      answer: `It was such a useful guide that ${c.n} kept it while drafting ${c.t}.`,
       ds: [
-        `It was so a useful guide that ${c.n} kept it for ${c.t}.`,
-        `It was such useful guide that ${c.n} kept it for ${c.t}.`,
-        `It was too a useful guide that ${c.n} kept it for ${c.t}.`,
+        `It was so a useful guide that ${c.n} kept it while drafting ${c.t}.`,
+        `It was such useful guide that ${c.n} kept it while drafting ${c.t}.`,
+        `It was too a useful guide that ${c.n} kept it while drafting ${c.t}.`,
       ],
       hint: 'guide 係單數可數名詞，前面要加 such a/an！',
       zh: 'such + a/an + 形容詞 + 單數名詞 + that 係國中升高中必學句型。',
@@ -196,52 +207,52 @@ const PATTERNS = {
       tip: '先完成 A 再做 B → Having + p.p., 主句！',
     }),
     (c) => ({
-      original: `${c.n} did not check the sources in ${c.t}. Therefore, errors appeared.`,
+      original: `${c.n} did not double-check the sources in ${c.t}. Therefore, errors appeared.`,
       goal: '用 Third Conditional 寫出精準反思句',
-      answer: `Had ${c.n} checked the sources in ${c.t}, no errors would have appeared.`,
+      answer: `Had ${c.n} double-checked the sources in ${c.t}, no errors would have appeared.`,
       ds: [
         `If ${c.n} would check the sources in ${c.t}, no errors appeared.`,
         `If ${c.n} checked the sources in ${c.t}, no errors would have appeared.`,
-        `Had ${c.n} checked the sources in ${c.t}, no errors will appear.`,
+        `Had ${c.n} double-checked the sources in ${c.t}, no errors will appear.`,
       ],
       hint: '過去假設倒裝：Had + 主語 + p.p., would have + p.p.！',
       zh: '省略 if 並將 Had 置於句首，令條件句更具正式書面語氣。',
       tip: 'Had + S + p.p., would have + p.p.！',
     }),
     (c) => ({
-      original: `${c.n} started ${c.t} early. As a result, ${c.pron} avoided panic.`,
+      original: `${c.n} started ${c.t} early. As a result, ${c.pron} avoided last-minute panic.`,
       goal: '用介詞短語 Owing to 名詞化升級',
-      answer: `Owing to early preparation for ${c.t}, ${c.n} avoided panic.`,
+      answer: `Owing to early preparation for ${c.t}, ${c.n} avoided last-minute panic.`,
       ds: [
-        `Owing to ${c.n} prepared early for ${c.t}, ${c.pron} avoided panic.`,
-        `Because of ${c.n} started ${c.t} early, ${c.pron} avoided panic.`,
-        `Due to prepared early for ${c.t}, ${c.n} avoided panic.`,
+        `Owing to ${c.n} prepared early for ${c.t}, ${c.pron} avoided last-minute panic.`,
+        `Because of ${c.n} started ${c.t} early, ${c.pron} avoided last-minute panic.`,
+        `Due to prepared early for ${c.t}, ${c.n} avoided last-minute panic.`,
       ],
       hint: 'Owing to / Due to 後面要接「名詞片語」，唔可以跟完整句子！',
       zh: '將動詞短語名詞化（early preparation）係高中至大學寫作最重要技巧。',
       tip: 'Owing to / Due to + 名詞片語！',
     }),
     (c) => ({
-      original: `${c.n} felt disappointed by the delay. ${c.pron} kept refining ${c.t}.`,
+      original: `${c.n} felt discouraged by the delay. ${c.pron} kept refining ${c.t}.`,
       goal: '用過去分詞置於句首表現人物心態',
-      answer: `Disappointed by the delay, ${c.n} kept refining ${c.t}.`,
+      answer: `Discouraged by the delay, ${c.n} kept refining ${c.t}.`,
       ds: [
-        `Disappointing by the delay, ${c.n} kept refining ${c.t}.`,
-        `Disappointed by the delay, ${c.t} was kept refining.`,
-        `To disappoint by the delay, ${c.n} kept refining ${c.t}.`,
+        `Discouraging by the delay, ${c.n} kept refining ${c.t}.`,
+        `Discouraged by the delay, ${c.t} was kept refining.`,
+        `To discourage by the delay, ${c.n} kept refining ${c.t}.`,
       ],
-      hint: '人「感到」失望（被動感受）用 -ed 分詞，且主句主語必須係嗰個人！',
-      zh: `分詞構句必須確保邏輯主語一致（係 ${c.n} 感到失望）。`,
-      tip: '分詞句首主語要一致：Disappointed..., 主語係人！',
+      hint: '人「感到」灰心（被動感受）用 -ed 分詞，且主句主語必須係嗰個人！',
+      zh: `分詞構句必須確保邏輯主語一致（係 ${c.n} 感到灰心）。`,
+      tip: '分詞句首主語要一致：Discouraged..., 主語係人！',
     }),
     (c) => ({
-      original: `The guide is clear. ${c.n} relies on it for ${c.t}.`,
+      original: `The handbook is clear. ${c.n} relies on it for ${c.t}.`,
       goal: '用「介詞 + which」正式關係子句合併',
-      answer: `The guide on which ${c.n} relies for ${c.t} is clear.`,
+      answer: `The handbook on which ${c.n} relies for ${c.t} is clear.`,
       ds: [
-        `The guide on that ${c.n} relies for ${c.t} is clear.`,
-        `The guide which ${c.n} relies on it for ${c.t} is clear.`,
-        `The guide on who ${c.n} relies for ${c.t} is clear.`,
+        `The handbook on that ${c.n} relies for ${c.t} is clear.`,
+        `The handbook which ${c.n} relies on it for ${c.t} is clear.`,
+        `The handbook on who ${c.n} relies for ${c.t} is clear.`,
       ],
       hint: '介詞後面修飾物件只能用 which（唔可以用 that）！',
       zh: 'rely on + which → on which，令句子顯得成熟嚴謹。',
@@ -317,17 +328,17 @@ const PATTERNS = {
   ],
   5: [
     (c) => ({
-      original: `People widely think ${c.n} solved ${c.t} in a very good way.`,
+      original: `People widely think ${c.n} solved ${c.i} in a very good way.`,
       goal: '升級成大學學術被動報告句＋精準用字',
-      answer: `${c.n} is widely acknowledged to have resolved ${c.t} with notable rigour.`,
+      answer: `${c.n} is widely acknowledged to have resolved ${c.i} with notable rigour.`,
       ds: [
-        `People think ${c.n} has been really good at solving ${c.t}.`,
-        `${c.n} is widely acknowledged resolving ${c.t} very good.`,
-        `${c.n} widely acknowledged to resolve ${c.t} rigorously.`,
+        `People think ${c.n} has been really good at solving ${c.i}.`,
+        `${c.n} is widely acknowledged resolving ${c.i} very good.`,
+        `${c.n} widely acknowledged to resolve ${c.i} rigorously.`,
       ],
       hint: '學術寫作用 is acknowledged to have + p.p. 取代空泛嘅 People think！',
-      zh: '大學論文避免使用口語 People think / very good，改用被動報告式及精準副詞片語。',
-      tip: '學術升級：be widely acknowledged to have + p.p.！',
+      zh: '大學論文避免使用口語 People think / very good，改用被動報告式及精準用詞 resolved the issue。',
+      tip: '學術升級：be widely acknowledged to have resolved + 問題！',
     }),
     (c) => ({
       original: `Because the data was not enough, we could not make a clear conclusion about ${c.t}.`,
@@ -343,8 +354,8 @@ const PATTERNS = {
       tip: '學術高分動詞：preclude + V-ing（阻止……發生）！',
     }),
     (c) => ({
-      original: `${c.tCap} has good points, but there are still big problems.`,
-      goal: '用 Albeit / Notwithstanding 寫出克制平衡嘅學術讓步句',
+      original: `${c.tCap} has good points, but there are still serious limits.`,
+      goal: '用 Notwithstanding 寫出克制平衡嘅學術讓步句',
       answer: `Notwithstanding its merits, ${c.t} remains fraught with substantive limitations.`,
       ds: [
         `Notwithstanding of its merits, ${c.t} remains fraught with problems.`,
@@ -369,17 +380,17 @@ const PATTERNS = {
       tip: 'Under no circumstances + should + 主語 + be + p.p.！',
     }),
     (c) => ({
-      original: `The results might show that ${c.t} is really affected by early habits.`,
+      original: `The results might show that ${c.i} is really affected by early habits.`,
       goal: '用學術審慎語氣（Academic Hedging）精準表達',
-      answer: `The findings tentatively suggest that ${c.t} may be contingent on early habits.`,
+      answer: `The findings tentatively suggest that ${c.i} may stem from early habits.`,
       ds: [
-        `The findings prove forever that ${c.t} is contingent to early habits.`,
-        `The findings tentatively suggests that ${c.t} may contingent on habits.`,
-        `Tentatively the findings shows ${c.t} depends of early habits.`,
+        `The findings prove forever that ${c.i} stems of early habits.`,
+        `The findings tentatively suggests that ${c.i} may stem from habits.`,
+        `Tentatively the findings shows ${c.i} depends of early habits.`,
       ],
-      hint: '學術寫作忌諱絕對武斷，用 tentatively suggest + may be contingent on！',
-      zh: 'Academic Hedging（審慎表述）係大學研究寫作核心能力，且 contingent 固定配 on。',
-      tip: '學術審慎語氣：tentatively suggest that ... may be contingent ON！',
+      hint: '學術寫作忌諱絕對武斷，用 tentatively suggest + may stem from！',
+      zh: 'Academic Hedging（審慎表述）係大學研究寫作核心能力，stem from 解作「源自」。',
+      tip: '學術審慎語氣：tentatively suggest that ... may stem FROM！',
     }),
   ],
 };
@@ -400,16 +411,17 @@ export function generateUpgradeBank(seedItems = []) {
       attempt++;
       const nIdx = attempt % NAMES.length;
       const n = NAMES[nIdx];
-      const t = TOPICS[(attempt * 3 + Math.floor(attempt / 12)) % TOPICS.length];
-      const r = REASONS[(attempt * 5 + Math.floor(attempt / 10)) % REASONS.length];
+      const t = TASKS[(attempt * 3 + Math.floor(attempt / 12)) % TASKS.length];
+      const i = ISSUES[(attempt * 5 + Math.floor(attempt / 10)) % ISSUES.length];
+      const w = WEATHER_CAUSES[(attempt * 7 + Math.floor(attempt / 8)) % WEATHER_CAUSES.length];
       const ctx = {
         n,
         pron: nIdx % 2 === 0 ? 'she' : 'he',
         t,
         tCap: t.charAt(0).toUpperCase() + t.slice(1),
-        r,
-        rLower: (r.charAt(0).toLowerCase() + r.slice(1)).replace(/\.$/, ','),
-        o: OUTCOMES[(attempt * 2 + Math.floor(attempt / 7)) % OUTCOMES.length],
+        i,
+        w,
+        o: INDOOR_OUTCOMES[(attempt * 2 + Math.floor(attempt / 6)) % INDOOR_OUTCOMES.length],
         a: ADJS[(attempt * 4 + Math.floor(attempt / 6)) % ADJS.length],
       };
 

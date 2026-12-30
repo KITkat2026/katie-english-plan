@@ -37,12 +37,19 @@ const FALLBACKS = {
 
 export default function WritingView({
   categoryProgress = {},
+  preferredLevel = 'auto',
+  onChangePreferredLevel,
   onRecordAnswer,
   onUseHint,
   onOpenCheatSheet,
 }) {
   const [subMode, setSubMode] = useState('proofreading'); // proofreading | unscramble | upgrade
-  const [selectedLevel, setSelectedLevel] = useState('auto'); // auto | 1..5
+  const [localLevel, setLocalLevel] = useState(preferredLevel);
+  const selectedLevel = onChangePreferredLevel ? preferredLevel : localLevel;
+  const setSelectedLevel = (lvl) => {
+    if (onChangePreferredLevel) onChangePreferredLevel(lvl);
+    else setLocalLevel(lvl);
+  };
   const [banks, setBanks] = useState({});
   const isLoadingBank = !banks[subMode];
 
